@@ -1,0 +1,272 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
+  <meta name="theme-color" content="#0f172a" />
+  <link rel="manifest" href="manifest.json" />
+  <title>TV Livre Local</title>
+
+  <script src="https://cdn.jsdelivr.net/npm/hls.js@latest"></script>
+
+  <style>
+    :root {
+      --bg: #0f172a;
+      --card: #111827;
+      --border: rgba(255,255,255,.12);
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --accent: #22c55e;
+      --danger: #ef4444;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      background: linear-gradient(180deg, #020617, var(--bg));
+      color: var(--text);
+      min-height: 100vh;
+      padding: 14px;
+    }
+
+    header {
+      padding: 8px 2px 14px;
+    }
+
+    h1 {
+      font-size: 1.55rem;
+      margin: 0 0 4px;
+    }
+
+    .muted {
+      color: var(--muted);
+      font-size: .92rem;
+      line-height: 1.4;
+    }
+
+    .card {
+      background: rgba(17, 24, 39, .92);
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      padding: 14px;
+      margin-bottom: 14px;
+      box-shadow: 0 10px 30px rgba(0,0,0,.22);
+    }
+
+    select, button, input {
+      width: 100%;
+      border-radius: 14px;
+      border: 1px solid var(--border);
+      padding: 13px;
+      font-size: 1rem;
+      background: #020617;
+      color: var(--text);
+      margin-top: 8px;
+    }
+
+    button {
+      background: #16a34a;
+      border: none;
+      font-weight: 800;
+      cursor: pointer;
+    }
+
+    button.secondary {
+      background: #1f2937;
+      border: 1px solid var(--border);
+    }
+
+    video {
+      width: 100%;
+      border-radius: 18px;
+      background: #000;
+      aspect-ratio: 16 / 9;
+      margin-top: 10px;
+    }
+
+    .channel-title {
+      font-size: 1.15rem;
+      font-weight: 800;
+      margin-bottom: 4px;
+    }
+
+    .pill {
+      display: inline-block;
+      padding: 5px 10px;
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      color: var(--muted);
+      font-size: .82rem;
+      margin-top: 8px;
+    }
+
+    .warn {
+      border-left: 4px solid var(--danger);
+    }
+
+    .ok {
+      border-left: 4px solid var(--accent);
+    }
+
+    .small {
+      font-size: .84rem;
+    }
+
+    @media (min-width: 760px) {
+      body {
+        max-width: 760px;
+        margin: 0 auto;
+      }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>📺 TV Livre Local</h1>
+    <div class="muted">App local para celular usando apenas canais públicos, próprios ou autorizados.</div>
+  </header>
+
+  <section class="card ok">
+    <label for="canal">Escolha o canal</label>
+    <select id="canal"></select>
+
+    <video id="video" controls playsinline></video>
+
+    <div style="margin-top:12px">
+      <div id="nome" class="channel-title"></div>
+      <div id="descricao" class="muted"></div>
+      <span id="tipo" class="pill"></span>
+    </div>
+
+    <button onclick="carregarCanal()">▶️ Recarregar canal</button>
+    <button class="secondary" onclick="telaCheia()">⛶ Tela cheia</button>
+  </section>
+
+  <section class="card">
+    <div class="channel-title">➕ Adicionar canal autorizado</div>
+    <div class="muted small">
+      Cole um link oficial HLS/M3U8 público, próprio ou autorizado. O canal fica salvo neste aparelho.
+    </div>
+
+    <input id="novoNome" placeholder="Nome do canal" />
+    <input id="novoUrl" placeholder="https://site-oficial.com/stream.m3u8" />
+    <input id="novaDescricao" placeholder="Descrição" />
+    <button onclick="adicionarCanal()">Salvar canal neste celular</button>
+  </section>
+
+  <section class="card warn">
+    <div class="channel-title">⚠️ Uso permitido</div>
+    <div class="muted small">
+      Use somente streams públicos, próprios ou com autorização. Não use listas piratas, canais pagos sem permissão ou conteúdo protegido.
+    </div>
+  </section>
+
+<script>
+const canaisPadrao = [
+  {
+    nome: "TV Brasil",
+    url: "https://tvbrasil-stream.ebc.com.br/index.m3u8",
+    descricao: "Canal público da EBC",
+    tipo: "HLS público"
+  }
+];
+
+function lerCanais() {
+  const salvos = JSON.parse(localStorage.getItem("canaisExtras") || "[]");
+  return [...canaisPadrao, ...salvos];
+}
+
+function salvarExtras(extras) {
+  localStorage.setItem("canaisExtras", JSON.stringify(extras));
+}
+
+function preencherSelect() {
+  const select = document.getElementById("canal");
+  select.innerHTML = "";
+
+  lerCanais().forEach((c, i) => {
+    const opt = document.createElement("option");
+    opt.value = i;
+    opt.textContent = c.nome;
+    select.appendChild(opt);
+  });
+}
+
+function carregarCanal() {
+  const canais = lerCanais();
+  const idx = Number(document.getElementById("canal").value || 0);
+  const canal = canais[idx];
+  const video = document.getElementById("video");
+
+  document.getElementById("nome").textContent = canal.nome;
+  document.getElementById("descricao").textContent = canal.descricao || "";
+  document.getElementById("tipo").textContent = canal.tipo || "HLS";
+
+  if (window.hlsPlayer) {
+    window.hlsPlayer.destroy();
+    window.hlsPlayer = null;
+  }
+
+  if (video.canPlayType("application/vnd.apple.mpegurl")) {
+    video.src = canal.url;
+  } else if (Hls.isSupported()) {
+    const hls = new Hls({
+      enableWorker: true,
+      lowLatencyMode: true,
+      backBufferLength: 60
+    });
+    hls.loadSource(canal.url);
+    hls.attachMedia(video);
+    window.hlsPlayer = hls;
+  } else {
+    alert("Este navegador não suporta HLS.");
+  }
+}
+
+function adicionarCanal() {
+  const nome = document.getElementById("novoNome").value.trim();
+  const url = document.getElementById("novoUrl").value.trim();
+  const descricao = document.getElementById("novaDescricao").value.trim();
+
+  if (!nome || !url) {
+    alert("Informe nome e URL.");
+    return;
+  }
+
+  if (!url.startsWith("http")) {
+    alert("Use uma URL http/https válida.");
+    return;
+  }
+
+  const extras = JSON.parse(localStorage.getItem("canaisExtras") || "[]");
+  extras.push({ nome, url, descricao, tipo: "HLS autorizado" });
+  salvarExtras(extras);
+
+  document.getElementById("novoNome").value = "";
+  document.getElementById("novoUrl").value = "";
+  document.getElementById("novaDescricao").value = "";
+
+  preencherSelect();
+  document.getElementById("canal").value = lerCanais().length - 1;
+  carregarCanal();
+}
+
+function telaCheia() {
+  const video = document.getElementById("video");
+  if (video.requestFullscreen) video.requestFullscreen();
+  else if (video.webkitEnterFullscreen) video.webkitEnterFullscreen();
+}
+
+document.getElementById("canal").addEventListener("change", carregarCanal);
+
+if ("serviceWorker" in navigator) {
+  navigator.serviceWorker.register("service-worker.js").catch(() => {});
+}
+
+preencherSelect();
+carregarCanal();
+</script>
+</body>
+</html>
